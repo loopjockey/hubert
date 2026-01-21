@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Hollow: Menagerie Judgment</title>
+    
+    <!-- Gothic Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #050505; font-family: 'Crimson Text', serif; user-select: none; }
+        canvas { display: block; }
+        
+        #debug-console {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); color: #ff3333; font-family: monospace;
+            padding: 20px; z-index: 9999; display: none; white-space: pre-wrap; pointer-events: none;
+        }
+
+        /* --- INTRO OVERLAY --- */
+        #intro-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 999;
+            display: flex; justify-content: center; align-items: center;
+            flex-direction: column; text-align: center;
+            padding: 40px; color: #dcdcdc;
+            animation: fadeOut 2s ease-in-out 4s forwards;
+            pointer-events: none;
+        }
+        
+        .verse-text {
+            font-family: 'Cinzel', serif; font-size: 1.5rem; line-height: 1.6;
+            max-width: 800px; text-shadow: 0 0 10px #8b7245;
+            opacity: 0; animation: fadeIn 2s ease-in-out 0.5s forwards;
+            font-style: italic;
+        }
+        
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+
+        /* --- VISUAL FX --- */
+        #vignette {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(0,0,0,0) 40%, rgba(0,0,0,0.8) 100%);
+            z-index: 5;
+        }
+        
+        #grain-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 6; opacity: 0.12;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* --- TOAST NOTIFICATIONS --- */
+        #toast-container {
+            position: absolute; top: 100px; right: 40px;
+            display: flex; flex-direction: column; gap: 10px;
+            z-index: 100; pointer-events: none;
+        }
+        .toast {
+            background: #111; border: 1px solid #8b7245; color: #dcdcdc;
+            padding: 12px 20px; font-family: 'Cinzel', serif; font-size: 0.8rem;
+            box-shadow: 0 0 15px rgba(0,0,0,0.8); opacity: 0;
+            transform: translateX(50px); transition: all 0.3s ease;
+        }
+        .toast.show { opacity: 1; transform: translateX(0); }
+
+        /* --- TOP HEADER --- */
+        #top-bar {
+            position: absolute; top: 0; left: 0; width: 100%; height: 80px;
+            z-index: 50; display: flex; justify-content: space-between;
+            align-items: center; padding: 0 40px; box-sizing: border-box;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.9), rgba(0,0,0,0));
+            pointer-events: none;
+        }
+
+        #app-logo {
+            font-family: 'Cinzel', serif; font-weight: 700; font-size: 2rem;
+            color: #dcdcdc; text-shadow: 0 0 10px #000, 0 0 20px #8b7245;
+            letter-spacing: 4px; pointer-events: auto; cursor: pointer;
+        }
+        #app-logo span { color: #8b7245; }
+
+        #top-right-controls {
+            display: flex; align-items: center; gap: 20px; pointer-events: auto;
+        }
+
+        #user-profile-container { position: relative; }
+
+        #user-avatar-btn {
+            width: 50px; height: 50px; border-radius: 50%;
+            background: #111; border: 2px solid #8b7245;
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; box-shadow: 0 0 15px rgba(139, 114, 69, 0.3);
+            transition: all 0.3s;
+        }
+        #user-avatar-btn:hover {
+            box-shadow: 0 0 25px rgba(139, 114, 69, 0.6);
+            transform: scale(1.05);
+        }
+        .user-initial {
+            font-family: 'Cinzel', serif; color: #fff;
+            font-size: 1.2rem; font-weight: 700;
+        }
+
+        #user-menu-dropdown {
+            position: absolute; top: 65px; right: 0; width: 200px;
+            background: #0a0a0a; border: 1px solid #444; border-top: 2px solid #8b7245;
+            display: none; flex-direction: column;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.9);
+        }
+        #user-menu-dropdown.active { display: flex; }
+
+        .menu-item {
+            padding: 12px 20px; color: #bbb;
+            font-family: 'Cinzel', serif; font-size: 0.9rem;
+            cursor: pointer; transition: background 0.2s;
+            text-align: right; border-bottom: 1px solid #1a1a1a;
+            display: flex; justify-content: flex-end; gap: 10px; align-items: center;
+        }
+        .menu-item:hover { background: #1a1a1a; color: #fff; }
+        .menu-item.logout { color: #a35e5e; }
+        .menu-item.logout:hover { background: #2a1111; color: #ff6666; }
+
+        /* --- GAME STATUS --- */
+        #status-container {
+            position: absolute; top: 100px; width: 100%;
+            text-align: center; pointer-events: none;
+            z-index: 10; opacity: 0.9;
+        }
+        #status-text {
+            color: #aaccff; font-family: 'Cinzel', serif;
+            font-size: 1.2rem; letter-spacing: 4px;
+            text-shadow: 0 0 10px #000; transition: color 0.5s;
+        }
+        .status-high { color: #458b5e !important; text-shadow: 0 0 15px rgba(69, 139, 94, 0.5) !important; }
+        .status-low { color: #8b4545 !important; text-shadow: 0 0 15px rgba(139, 69, 69, 0.5) !important; }
+
+        /* --- AVATAR & CARD UI (BOTTOM) --- */
+        #tarot-hand {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 380px; 
+            display: flex; justify-content: center; align-items: flex-end;
+            gap: 40px; z-index: 20; pointer-events: none; 
+            transition: opacity 0.5s; opacity: 0; padding-bottom: 30px;
+        }
+        
+        .card-group {
+            display: flex; flex-direction: column; align-items: center;
+            pointer-events: auto; position: relative;
+            /* Applies movement to entire group including avatar */
+            transform: translateY(180px); /* Default lowered state */
+            transition: transform 0.4s cubic-bezier(0.19, 1, 0.22, 1);
+        }
+        
+        /* Raised state triggered by JS */
+        .card-group.active,
+        #tarot-hand.swapping .card-group {
+            transform: translateY(0) !important;
+        }
+
+        .partner-avatar {
+            width: 70px; height: 70px; border-radius: 50%;
+            background: #1a1a1a; border: 2px solid #555;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            display: flex; justify-content: center; align-items: center;
+            margin-bottom: 20px; position: relative; z-index: 25; 
+            transition: transform 0.3s, border-color 0.3s; cursor: pointer;
+        }
+        
+        .partner-avatar:hover {
+            transform: scale(1.15); border-color: #fff;
+            box-shadow: 0 0 25px rgba(255, 255, 255, 0.4);
+        }
+
+        .unread-dot {
+            position: absolute; top: 0; right: 0; width: 15px; height: 15px;
+            background-color: #ff3333; border-radius: 50%; border: 2px solid #000;
+            box-shadow: 0 0 10px #ff0000; animation: pulse-dot 1.5s infinite; display: none;
+        }
+        @keyframes pulse-dot {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .avatar-initial {
+            font-family: 'Cinzel', serif; font-weight: 700; color: #eee; font-size: 1.8rem;
+        }
+
+        .survival-badge {
+            position: absolute; bottom: -5px; right: -15px;
+            background: #000; border: 1px solid #8b7245; color: #8b7245;
+            font-family: 'Cinzel', serif; font-size: 0.7rem; font-weight: bold;
+            padding: 2px 6px; border-radius: 10px; display: flex;
+            align-items: center; justify-content: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5); white-space: nowrap;
+        }
+
+        /* --- CARD STYLING --- */
+        .card-slot {
+            cursor: default; position: relative;
+            width: 160px; height: 240px;
+            display: flex; justify-content: center; align-items: flex-end;
+            z-index: 10;
+            /* Removed double transform on slot */
+        }
+        
+        .card-label {
+            color: #666; font-size: 0.7rem; margin-bottom: 8px;
+            font-family: 'Cinzel', serif; letter-spacing: 2px;
+            text-shadow: 0 0 5px #000; opacity: 1; transition: color 0.3s;
+        }
+        .card-group.active .card-label { color: #8b7245; }
+
+        /* Generic Card Base */
+        .card {
+            width: 140px; height: 220px;
+            border-radius: 4px; display: flex; justify-content: center; align-items: center;
+            font-family: 'Cinzel', serif; text-align: center; font-size: 0.9rem;
+            padding: 15px; cursor: pointer; box-sizing: border-box;
+            /* Anchored to bottom of slot so it doesn't fly away */
+            position: absolute; bottom: 0;
+            transition: transform 0.3s cubic-bezier(0.19, 1, 0.22, 1), box-shadow 0.3s;
+        }
+        .card::before { content: ''; position: absolute; top:6px; left:6px; right:6px; bottom:6px; border:1px solid #333; pointer-events:none; }
+        .card-name { font-weight: 700; text-transform: uppercase; letter-spacing: 1px; z-index: 1; line-height: 1.4; pointer-events: none; }
+
+        /* OFFER CARD (Front) */
+        .card.offer {
+            background: #111; border: 1px solid #444; color: #ccc; z-index: 5;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.9);
+            transform: translateX(-6px) rotate(-3deg) scale(1);
+        }
+        .card.offer:hover {
+            border-color: #8b7245; box-shadow: 0 0 20px rgba(139, 114, 69, 0.3); z-index: 10;
+        }
+
+        /* SIMULATION CARD (Back) */
+        .card.sim {
+            background: rgba(10, 15, 20, 0.9); border: 1px dashed #445566; color: #6688aa; z-index: 1;
+            transform: translateX(10px) translateY(-8px) rotate(3deg) scale(0.95);
+        }
+        .card.sim:hover {
+            border-color: #00ffff; background: rgba(10, 20, 30, 0.95);
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2); z-index: 10;
+        }
+
+        /* Hover Interaction on Slot: Fan them out */
+        .card-slot:hover .card.offer { transform: translateX(-60px) rotate(-6deg) scale(1); }
+        .card-slot:hover .card.sim { transform: translateX(60px) rotate(6deg) scale(1); }
+        
+        .card.animating { transition: transform 0.3s cubic-bezier(0.45, 0, 0.55, 1) !important; }
+
+        .res-card.card {
+            position: relative !important;
+            width: 160px; height: 250px;
+            transform: none !important;
+            background: #111;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.9);
+            margin-bottom: 10px;
+            display: flex; justify-content: center; align-items: center;
+            border: 1px solid #444;
+            color: #ccc; font-family: 'Cinzel', serif; text-align: center;
+        }
+        .res-card.card:hover {
+            transform: scale(1.05) !important; border-color: #aaccff;
+            box-shadow: 0 0 25px rgba(170, 204, 255, 0.2);
+        }
+
+        /* --- MODALS --- */
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); z-index: 100;
+            display: none; justify-content: center; align-items: center;
+            backdrop-filter: blur(4px);
+        }
+        .overlay.active { display: flex; }
+
+        .gothic-dialog {
+            width: 450px; height: 600px; background: #080808;
+            border: 1px solid #444; box-shadow: 0 0 40px rgba(0,0,0,0.9);
+            display: flex; flex-direction: column; position: relative;
+        }
+        .gothic-dialog::after {
+            content: ''; position: absolute;
+            top: 4px; left: 4px; right: 4px; bottom: 4px;
+            border: 1px solid #8b7245; pointer-events: none; opacity: 0.5;
+        }
+
+        .dialog-header {
+            padding: 20px; border-bottom: 1px solid #333;
+            display: flex; justify-content: space-between; align-items: flex-start;
+            background: #0f0f0f;
+        }
+        .dialog-title { font-family: 'Cinzel', serif; font-size: 1.4rem; color: #8b7245; letter-spacing: 2px; }
+
+        .mini-profile { display: flex; gap: 15px; align-items: center; }
+        .mini-avatar {
+            width: 50px; height: 50px; border-radius: 50%;
+            background: #222; border: 1px solid #8b7245;
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Cinzel', serif; color: #fff; font-size: 1.2rem;
+        }
+        .mini-details { display: flex; flex-direction: column; }
+        .mini-name { color: #dcdcdc; font-family: 'Cinzel', serif; font-weight: 700; font-size: 1.1rem; }
+        .mini-meta { color: #666; font-size: 0.8rem; margin-top: 2px; }
+        .mini-meta span { color: #8b7245; cursor: pointer; transition: color 0.2s; }
+        .mini-meta span:hover { color: #fff; text-decoration: underline; }
+
+        .close-btn { background: none; border: none; color: #666; font-size: 1.5rem; cursor: pointer; z-index: 10; }
+        .close-btn:hover { color: #fff; }
+
+        .dialog-content {
+            flex-grow: 1; display: flex; flex-direction: column;
+            padding: 20px; overflow: hidden; gap: 15px;
+        }
+
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        .stat-box { background: #111; border: 1px solid #333; padding: 10px; text-align: center; }
+        .stat-val { font-family: 'Cinzel', serif; font-size: 1.5rem; color: #aaccff; }
+        .stat-label { font-size: 0.7rem; color: #666; text-transform: uppercase; }
+
+        .history-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; flex-grow: 1; }
+        .history-list::-webkit-scrollbar { width: 5px; }
+        .history-list::-webkit-scrollbar-thumb { background: #333; }
+        .history-item { display: flex; justify-content: space-between; background: #111; padding: 10px; border-left: 2px solid #333; }
+        .history-item.survived { border-left-color: #458b5e; }
+        .history-item.died { border-left-color: #8b4545; }
+        .h-cycle { font-family: 'Cinzel'; color: #ddd; }
+        .h-outcome { font-size: 0.8rem; text-transform: uppercase; }
+        .h-cards { font-size: 0.8rem; color: #888; }
+
+        .chat-history {
+            flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column;
+            gap: 8px; padding: 10px; background: #050505; border: 1px solid #1a1a1a;
+        }
+        .msg { padding: 8px 12px; border-radius: 2px; font-size: 0.9rem; max-width: 80%; line-height: 1.4; }
+        .msg.in { background: #1a1a1a; color: #ccc; align-self: flex-start; border-left: 2px solid #444; }
+        .msg.out { background: #222; color: #fff; align-self: flex-end; border-right: 2px solid #8b7245; }
+        .msg.trade { background: #151010; border: 1px solid #4a2020; color: #8b4545; align-self: center; text-align: center; font-style: italic; }
+
+        .chat-input-row { display: flex; gap: 10px; z-index: 10; }
+        .chat-input {
+            flex-grow: 1; background: #000; border: 1px solid #333; color: #fff;
+            padding: 10px; font-family: 'Crimson Text', serif; font-size: 1rem;
+        }
+        .chat-input:focus { outline: none; border-color: #8b7245; }
+        .gothic-btn {
+            background: #1a1a1a; border: 1px solid #444; color: #8b7245;
+            font-family: 'Cinzel', serif; cursor: pointer; padding: 8px 20px;
+            transition: all 0.2s; text-transform: uppercase; font-weight: bold;
+        }
+        .gothic-btn:hover { background: #222; border-color: #8b7245; color: #fff; }
+
+        .trade-builder {
+            background: #0f0f0f; padding: 15px; display: flex; flex-direction: column;
+            gap: 10px; border: 1px solid #8b7245; margin-bottom: 10px;
+        }
+        .trade-builder.hidden { display: none; }
+        .gothic-select { background: #000; color: #ccc; border: 1px solid #444; padding: 5px; font-family: 'Cinzel', serif; }
+
+        .sim-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 10px; overflow-y: auto; max-height: 350px; padding-right: 5px; width: 100%;
+        }
+        .sim-grid::-webkit-scrollbar { width: 5px; }
+        .sim-grid::-webkit-scrollbar-thumb { background: #333; }
+        .sim-item {
+            background: #111; border: 1px solid #444; padding: 10px; cursor: pointer;
+            text-align: center; transition: all 0.2s; font-family: 'Cinzel', serif;
+            font-size: 0.8rem; color: #aaa; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; height: 70px; position: relative;
+        }
+        .sim-item:hover { background: #222; transform: scale(1.02); border-color: #8b7245; }
+        .sim-item.safe { border-color: #458b5e; color: #458b5e; box-shadow: inset 0 0 15px rgba(69, 139, 94, 0.1); }
+        .sim-item.deadly { border-color: #8b4545; color: #8b4545; box-shadow: inset 0 0 15px rgba(139, 69, 69, 0.1); }
+        .sim-item.neutral { color: #666; border-color: #333; }
+
+        /* --- RESOLUTION OVERLAY --- */
+        #resolution-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 200;
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            backdrop-filter: blur(8px);
+        }
+        #resolution-overlay.active { display: flex; }
+        
+        .res-container {
+            display: flex; gap: 40px; margin-bottom: 40px; width: 80%;
+            max-width: 1000px; justify-content: center;
+        }
+        .res-flank { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+        .res-header {
+            color: #8b7245; font-family: 'Cinzel', serif; font-size: 1.2rem;
+            letter-spacing: 2px; border-bottom: 1px solid #444;
+            padding-bottom: 10px; width: 100%; text-align: center;
+        }
+        .res-cards { display: flex; gap: 20px; }
+        .res-card-wrapper {
+            display: flex; flex-direction: column; align-items: center;
+            opacity: 0; transform: translateY(20px); animation: fade-up 0.5s forwards;
+        }
+        @keyframes fade-up { to { opacity: 1; transform: translateY(0); } }
+        .res-label {
+            color: #666; font-size: 0.7rem; margin-bottom: 5px;
+            text-transform: uppercase; font-family: 'Cinzel', serif;
+        }
+        .verdict {
+            font-family: 'Cinzel', serif; font-size: 4rem; color: #fff;
+            text-shadow: 0 0 20px #fff; letter-spacing: 10px;
+            opacity: 0; transform: scale(0.8); transition: all 0.5s;
+        }
+        .verdict.show { opacity: 1; transform: scale(1); }
+        .verdict.survived { color: #458b5e; text-shadow: 0 0 20px #458b5e; }
+        .verdict.died { color: #8b4545; text-shadow: 0 0 20px #ff0000; }
+
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://esm.sh/three@0.160.0",
+                "three/addons/": "https://esm.sh/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <!-- INTRO OVERLAY -->
+    <div id="intro-overlay">
+        <div class="verse-text">
+            "Two are better than one… If either of them falls down, one can help the other up… A cord of three strands is not quickly broken."
+        </div>
+    </div>
+
+    <div id="vignette"></div>
+    <div id="grain-overlay"></div>
+    <div id="debug-console"></div>
+    <div id="toast-container"></div>
+    
+    <!-- TOP BAR -->
+    <div id="top-bar">
+        <div id="app-logo">THE <span>HOLLOW</span></div>
+        <div id="user-profile-container">
+            <div id="user-avatar-btn" onclick="toggleUserMenu()">
+                <span class="user-initial">ME</span>
+            </div>
+            <div id="user-menu-dropdown">
+                <div class="menu-item" onclick="openProfile('Self')">Profile <span>👤</span></div>
+                <div class="menu-item" onclick="openHistory()">History <span>📜</span></div>
+                <div class="menu-item logout" onclick="showToast('Logging Out...')">Logout <span>🚪</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME STATUS -->
+    <div id="status-container">
+        <div id="status-text">INITIATING PROTOCOL</div>
+    </div>
+
+    <!-- SIMULATION SELECTOR MODAL -->
+    <div id="sim-selector-overlay" class="overlay">
+        <div class="gothic-dialog" style="height: 500px; width: 600px;">
+            <div class="dialog-header">
+                <div class="dialog-title">PREDICT FATE</div>
+                <button class="close-btn" onclick="closeSimSelector()">×</button>
+            </div>
+            <div class="dialog-content">
+                <div id="sim-helper-text" style="text-align: center; color: #888; font-size:0.9rem; margin-bottom: 10px;">
+                    Select the card you believe they hold.
+                </div>
+                <div id="sim-grid-container" class="sim-grid">
+                    <!-- JS Populated -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RESOLUTION OVERLAY -->
+    <div id="resolution-overlay">
+        <div class="res-container">
+            <!-- Left Flank -->
+            <div class="res-flank">
+                <div class="res-header">LEFT FLANK</div>
+                <div class="res-cards">
+                    <div class="res-card-wrapper" style="animation-delay: 0.2s">
+                        <div class="res-label">You Gave</div>
+                        <div class="card res-card" id="res-left-gave"><div class="card-name">?</div></div>
+                    </div>
+                    <div class="res-card-wrapper" style="animation-delay: 0.4s">
+                        <div class="res-label">You Received</div>
+                        <div class="card res-card" id="res-left-rec"><div class="card-name">?</div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Flank -->
+            <div class="res-flank">
+                <div class="res-header">RIGHT FLANK</div>
+                <div class="res-cards">
+                    <div class="res-card-wrapper" style="animation-delay: 0.6s">
+                        <div class="res-label">You Gave</div>
+                        <div class="card res-card" id="res-right-gave"><div class="card-name">?</div></div>
+                    </div>
+                    <div class="res-card-wrapper" style="animation-delay: 0.8s">
+                        <div class="res-label">You Received</div>
+                        <div class="card res-card" id="res-right-rec"><div class="card-name">?</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="verdict" id="final-verdict">JUDGMENT...</div>
+    </div>
+
+    <!-- PROFILE MODAL -->
+    <div id="profile-overlay" class="overlay">
+        <div class="gothic-dialog">
+            <div class="dialog-header">
+                <div class="dialog-title">PLAYER DOSSIER</div>
+                <button class="close-btn" onclick="closeProfile()">×</button>
+            </div>
+            <div class="dialog-content">
+                <div style="display:flex; flex-direction:column; align-items:center; gap:10px; margin-bottom:20px;">
+                    <div class="mini-avatar" id="profile-main-avatar" style="width:100px; height:100px; font-size:3rem; border:2px solid #8b7245;">ME</div>
+                    <div class="mini-name" id="profile-username" style="font-size:1.5rem;">Player One</div>
+                    <div style="color:#666;">Level 12 Survivor</div>
+                </div>
+                <div class="stat-grid">
+                    <div class="stat-box"><div class="stat-val" id="prof-cycles">42</div><div class="stat-label">Cycles Survived</div></div>
+                    <div class="stat-box"><div class="stat-val">89%</div><div class="stat-label">Trust Score</div></div>
+                    <div class="stat-box"><div class="stat-val">156</div><div class="stat-label">Trades Made</div></div>
+                    <div class="stat-box"><div class="stat-val" style="color:#a35e5e;">12</div><div class="stat-label">Betrayals</div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- HISTORY MODAL -->
+    <div id="history-overlay" class="overlay">
+        <div class="gothic-dialog">
+            <div class="dialog-header">
+                <div class="dialog-title">CYCLE RECORDS</div>
+                <button class="close-btn" onclick="closeHistory()">×</button>
+            </div>
+            <div class="dialog-content">
+                <div class="history-list">
+                    <div class="history-item survived"><div><div class="h-cycle">Cycle #8849</div><div class="h-cards">Held: The Star</div></div><div class="h-outcome" style="color:#458b5e;">SURVIVED</div></div>
+                    <div class="history-item died"><div><div class="h-cycle">Cycle #8848</div><div class="h-cards">Held: Death</div></div><div class="h-outcome" style="color:#8b4545;">ASCENDED</div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PARTNER DIALOG MODAL (Chat & Trade) -->
+    <div id="dialog-overlay" class="overlay">
+        <div class="gothic-dialog">
+            <div class="dialog-header">
+                <div class="mini-profile">
+                    <div class="mini-avatar" id="dialog-avatar">?</div>
+                    <div class="mini-details">
+                        <div class="mini-name" id="dialog-name">Unknown</div>
+                        <div class="mini-meta"><span onclick="openProfile('Partner')">View Profile</span> • <span onclick="openHistory()">Stats</span></div>
+                    </div>
+                </div>
+                <button class="close-btn" onclick="closeDialog()">×</button>
+            </div>
+            <div class="dialog-content">
+                <div class="chat-history" id="chat-history"><div class="msg in">The circle tightens...</div></div>
+                
+                <!-- Trade Builder Panel -->
+                <div id="trade-builder" class="trade-builder hidden">
+                    <div style="font-size:0.8rem; color:#888; text-transform:uppercase;">I Offer:</div>
+                    <select id="trade-offer-real" class="gothic-select"></select>
+                    <div style="font-size:0.8rem; color:#888; text-transform:uppercase;">But Claim It Is:</div>
+                    <select id="trade-offer-fake" class="gothic-select"></select>
+                    <button class="gothic-btn" style="width:100%; margin-top:5px; border-color:#458b5e; color:#458b5e;" onclick="sendTradeOffer()">PROPOSE TRADE</button>
+                </div>
+
+                <div class="chat-input-row">
+                    <button class="gothic-btn" style="padding:0 12px; font-size:1.2rem;" onclick="toggleTradeBuilder()" title="Offer Trade">⚖️</button>
+                    <input type="text" class="chat-input" id="chat-input" placeholder="Whisper into the void...">
+                    <button class="gothic-btn" onclick="sendChat()">SEND</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tarot Interface -->
+    <div id="tarot-hand">
+        <!-- Left Group -->
+        <div class="card-group" id="group-left">
+            <div class="partner-avatar" id="avatar-left" onclick="openDialog('Left')">
+                <span class="avatar-initial">L</span>
+                <div class="survival-badge" id="badge-left">3 🔥</div>
+                <div class="unread-dot" id="unread-left"></div>
+            </div>
+            <div class="card-slot" id="slot-left">
+                <div class="card-label">OFFERING TO</div>
+                <div class="card sim" id="card-left-sim" onclick="openSimSelector('left')">
+                    <div class="card-name">?</div>
+                </div>
+                <div class="card offer" id="card-left-offer" onclick="window.swapCards()">
+                    <div class="card-name">The Fool</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Controls: Removed Auspex -->
+        <div style="display:flex; flex-direction:column; align-items:center; gap: 15px; margin-bottom: 70px; position:relative; z-index:25;">
+            <!-- Removed probability button -->
+        </div>
+
+        <!-- Right Group -->
+        <div class="card-group" id="group-right">
+            <div class="partner-avatar" id="avatar-right" onclick="openDialog('Right')">
+                <span class="avatar-initial">R</span>
+                <div class="survival-badge" id="badge-right">7 🔥</div>
+                <div class="unread-dot" id="unread-right"></div>
+            </div>
+            <div class="card-slot" id="slot-right">
+                <div class="card-label">OFFERING TO</div>
+                <div class="card sim" id="card-right-sim" onclick="openSimSelector('right')">
+                    <div class="card-name">?</div>
+                </div>
+                <div class="card offer" id="card-right-offer" onclick="window.swapCards()">
+                    <div class="card-name">Death</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // Error Handler
+        window.onerror = function(message, source, lineno, colno, error) {
+            const consoleEl = document.getElementById('debug-console');
+            consoleEl.style.display = 'block';
+            consoleEl.innerText += `Error: ${message}\nLine: ${lineno}\n\n`;
+        };
+
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+        // --- Configuration ---
+        const CONFIG = {
+            instanceCount: 10000, 
+            ringRadiusMin: 150,
+            ringRadiusMax: 800,
+            gameDuration: 60,
+            deathHeight: 400,
+            ropeColor: 0xaa0000,
+            ashCount: 4000, 
+            colors: {
+                base: 0x222222, 
+                player: 0x00ffff,
+                partner: 0xffaa00,
+                doom: 0xff0000 
+            }
+        };
+
+        const TAROT_DECK = [
+            "The Fool", "The Magician", "High Priestess", "Empress", "Emperor", 
+            "Hierophant", "The Lovers", "Chariot", "Strength", "Hermit", 
+            "Wheel of Fortune", "Justice", "Hanged Man", "Death", "Temperance", 
+            "Devil", "Tower", "The Star", "The Moon", "The Sun", "Judgment", "The World"
+        ];
+        
+        const robePalette = [0x3d3024, 0x2b2b2b, 0x4a1c1c, 0x544a3e, 0x1f1f2e];
+
+        // --- Scene Setup ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050505); 
+        scene.fog = new THREE.FogExp2(0x050505, 0.001); 
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 3000);
+        camera.position.set(0, 100, 200); 
+
+        const cameraRig = {
+            targetPos: new THREE.Vector3(0, 100, 200),
+            targetLook: new THREE.Vector3(0, 0, 0),
+            currentLook: new THREE.Vector3(0, 0, 0),
+            active: false, 
+            transitioning: false,
+            mode: 'ORBIT',
+            lerpSpeed: 2.0
+        };
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.5;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05;
+        controls.enablePan = false; // Prevent panning to keep focus on the action
+
+        // --- Lighting (Updated for better visibility) ---
+        // Increased ambient light to lift the darkest shadows
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4); 
+        scene.add(ambientLight);
+
+        // Boosted main orange light for warmth and definition
+        const dirLight = new THREE.DirectionalLight(0xffaa00, 1.2); 
+        dirLight.position.set(100, 200, 100);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        scene.add(dirLight);
+
+        // Boosted blue rim light for contrast on the dark robes
+        const blueLight = new THREE.DirectionalLight(0x4444ff, 0.8);
+        blueLight.position.set(-100, 50, -200);
+        scene.add(blueLight);
+
+        // --- Ground ---
+        const planeGeometry = new THREE.PlaneGeometry(10000, 10000, 128, 128); 
+        const posAttribute = planeGeometry.attributes.position;
+        for (let i = 0; i < posAttribute.count; i++) {
+            posAttribute.setZ(i, posAttribute.getZ(i) + Math.random() * 8); 
+        }
+        planeGeometry.computeVertexNormals();
+        const planeMaterial = new THREE.MeshBasicMaterial({ color: 0x020202 }); // Matte Black
+        const plane = new THREE.Mesh(planeGeometry, planeMaterial);
+        plane.rotation.x = -Math.PI / 2;
+        plane.receiveShadow = true;
+        scene.add(plane);
+
+        // --- The Monolith (Stag & Artifact) ---
+        // Stags: "stagGroup"
+        let stagGroup, crossGroup;
+        let lightRings = [], lightShards = [];
+        // Lights/Mats to animate
+        let crossLight, coreMat, shellMat, ringMat, rayMat;
+
+        function createStag(mat) {
+            stagGroup = new THREE.Group();
+            
+            // Torso
+            const torsoGeo = new THREE.CylinderGeometry(0.4, 0.5, 1.6, 6);
+            const torso = new THREE.Mesh(torsoGeo, mat);
+            torso.rotation.x = Math.PI / 2;
+            torso.position.y = 1.4;
+            torso.castShadow = true;
+            stagGroup.add(torso);
+
+            // Neck
+            const neckGeo = new THREE.CylinderGeometry(0.25, 0.45, 1.0, 5);
+            const neck = new THREE.Mesh(neckGeo, mat);
+            neck.position.set(0, 2.1, 0.6);
+            neck.rotation.x = -Math.PI / 6;
+            neck.castShadow = true;
+            stagGroup.add(neck);
+
+            // Head
+            const headGeo = new THREE.ConeGeometry(0.2, 0.7, 5);
+            const head = new THREE.Mesh(headGeo, mat);
+            head.rotation.x = -Math.PI / 2.2;
+            head.position.set(0, 2.7, 0.9);
+            head.castShadow = true;
+            stagGroup.add(head);
+
+            // Legs
+            const createLeg = (x, z) => {
+                const legGeo = new THREE.CylinderGeometry(0.1, 0.08, 1.4, 4);
+                legGeo.translate(0, -0.7, 0);
+                const leg = new THREE.Mesh(legGeo, mat);
+                leg.position.set(x, 1.4, z);
+                leg.castShadow = true;
+                return leg;
+            };
+            
+            const fL = createLeg(-0.25, 0.6); fL.rotation.x = -0.1;
+            const fR = createLeg(0.25, 0.6); fR.rotation.x = 0.1;
+            const bL = createLeg(-0.25, -0.6);
+            const bR = createLeg(0.25, -0.6);
+            
+            stagGroup.add(fL); stagGroup.add(fR); stagGroup.add(bL); stagGroup.add(bR);
+
+            // Antlers
+            createAntlers(mat);
+            
+            stagGroup.scale.set(25, 25, 25);
+            scene.add(stagGroup);
+        }
+
+        function createAntlers(material) {
+            const antlerGroup = new THREE.Group();
+            // Simple L/R branching
+            const beamGeo = new THREE.CylinderGeometry(0.04, 0.08, 0.8, 4);
+            beamGeo.translate(0, 0.4, 0);
+            
+            const lBeam = new THREE.Mesh(beamGeo, material);
+            lBeam.position.set(-0.15, 2.8, 0.8);
+            lBeam.rotation.z = 0.5; lBeam.rotation.x = -0.2;
+            
+            const tineGeo = new THREE.ConeGeometry(0.03, 0.4, 4);
+            tineGeo.translate(0, 0.2, 0);
+            const lTine = new THREE.Mesh(tineGeo, material);
+            lTine.position.y = 0.3; lTine.rotation.z = -0.8;
+            lBeam.add(lTine);
+            
+            const rBeam = lBeam.clone();
+            rBeam.position.set(0.15, 2.8, 0.8);
+            rBeam.rotation.z = -0.5; rBeam.scale.x = -1;
+
+            antlerGroup.add(lBeam);
+            antlerGroup.add(rBeam);
+            stagGroup.add(antlerGroup);
+        }
+
+        function createLightSource() {
+            crossGroup = new THREE.Group();
+            crossGroup.scale.set(25, 25, 25);
+            crossGroup.position.set(0, 95, 12); // Positioned between antlers (scaled)
+
+            // Core
+            const coreGeo = new THREE.IcosahedronGeometry(0.1, 0);
+            coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            crossGroup.add(core);
+
+            // Glow Shell
+            const shellGeo = new THREE.IcosahedronGeometry(0.2, 1);
+            shellMat = new THREE.MeshBasicMaterial({
+                color: 0xffaa00, transparent: true, opacity: 0.6,
+                blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+            });
+            const shell = new THREE.Mesh(shellGeo, shellMat);
+            crossGroup.add(shell);
+
+            // Rings
+            ringMat = new THREE.MeshBasicMaterial({
+                color: 0xffddbb, transparent: true, opacity: 0.8,
+                blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+            });
+            const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.008, 3, 32), ringMat);
+            const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.004, 3, 32), ringMat);
+            lightRings.push(r1, r2);
+            crossGroup.add(r1); crossGroup.add(r2);
+
+            // Light
+            crossLight = new THREE.PointLight(0xffaa00, 3.5, 300);
+            crossLight.decay = 2;
+            crossGroup.add(crossLight);
+
+            scene.add(crossGroup);
+        }
+
+        const stagMat = new THREE.MeshStandardMaterial({
+            color: 0x1a0f05, roughness: 0.3, metalness: 0.6,
+            emissive: 0x2a1a0b, emissiveIntensity: 0.1, flatShading: true
+        });
+
+        createStag(stagMat);
+        createLightSource();
+
+
+        // --- HORDE GEOMETRY ---
+        // Splits eyes and body for separate materials
+        function createHordeGeometry() {
+            try {
+                const bodyParts = [];
+                const eyeParts = [];
+                
+                const scale = 6.0; 
+
+                const prep = (geo, isEye) => {
+                    if (geo.attributes.uv) geo.deleteAttribute('uv');
+                    geo.scale(scale, scale, scale);
+                    return geo.toNonIndexed();
+                };
+
+                // 1. Body
+                const body = new THREE.CylinderGeometry(0.3, 0.6, 1.4, 6);
+                body.translate(0, 0.7, 0);
+                bodyParts.push(prep(body, false));
+
+                // 2. Head
+                const head = new THREE.IcosahedronGeometry(0.25, 0);
+                head.translate(0, 1.5, 0.05);
+                bodyParts.push(prep(head, false));
+
+                // 3. Eyes
+                const eyeGeo = new THREE.SphereGeometry(0.04, 4, 4);
+                const leftEye = eyeGeo.clone();
+                leftEye.translate(-0.1, 1.58, 0.23);
+                eyeParts.push(prep(leftEye, true));
+                
+                const rightEye = eyeGeo.clone();
+                rightEye.translate(0.1, 1.58, 0.23);
+                eyeParts.push(prep(rightEye, true));
+
+                // 4. Hood
+                // Increased radius (0.4 -> 0.45) to cover head better
+                const hood = new THREE.ConeGeometry(0.45, 0.8, 6);
+                // Moved Z forward (-0.05 -> 0.03) to align with head, fixed "hat behind head" look
+                hood.translate(0, 1.6, 0.03);
+                const hPos = hood.attributes.position;
+                for(let i=0; i<hPos.count; i++) {
+                     if(hPos.getY(i) > 2.0) hPos.setZ(i, hPos.getZ(i) - 0.2); // tip curve
+                }
+                hood.computeVertexNormals();
+                bodyParts.push(prep(hood, false));
+
+                const mergedBody = mergeGeometries(bodyParts);
+                const mergedEyes = mergeGeometries(eyeParts);
+                
+                mergedBody.computeBoundingBox();
+                
+                return { body: mergedBody, eyes: mergedEyes, height: mergedBody.boundingBox.max.y };
+
+            } catch (e) {
+                console.error("Geometry merge failed", e);
+                return { body: new THREE.BoxGeometry(2, 10, 2), eyes: new THREE.BoxGeometry(0,0,0), height: 10 };
+            }
+        }
+
+        const hordeGeos = createHordeGeometry();
+        
+        // Body Material: Receives Tint
+        const hordeBodyMat = new THREE.MeshStandardMaterial({
+            vertexColors: true, // Use vertex colors if provided, or fallback to instance color?
+            // Actually, we use instanceColor for tinting. 
+            // Wait, createHordeGeometry() doesn't bake vertex colors anymore in this version.
+            // We rely on instanceColor.
+            color: 0xffffff, 
+            roughness: 0.9,
+            metalness: 0.1,
+            flatShading: true 
+        });
+        
+        // Eye Material: Glowing Basic
+        const hordeEyeMat = new THREE.MeshBasicMaterial({
+            color: 0xffffaa // Pale glowing yellow/white
+        });
+
+        // --- Crowd Generation ---
+        const instancedBody = new THREE.InstancedMesh(hordeGeos.body, hordeBodyMat, CONFIG.instanceCount);
+        instancedBody.castShadow = true;
+        instancedBody.receiveShadow = true;
+        scene.add(instancedBody);
+        
+        const instancedEyes = new THREE.InstancedMesh(hordeGeos.eyes, hordeEyeMat, CONFIG.instanceCount);
+        scene.add(instancedEyes);
+
+        const instanceData = [];
+        const dummy = new THREE.Object3D();
+        const GRID_SIZE = 12; 
+        const grid = new Map(); 
+        function getKey(x, z) { return `${Math.floor(x/GRID_SIZE)}_${Math.floor(z/GRID_SIZE)}`; }
+
+        let placedCount = 0;
+        let attempts = 0;
+        
+        while (placedCount < CONFIG.instanceCount && attempts < CONFIG.instanceCount * 5) {
+            attempts++;
+            const angle = Math.random() * Math.PI * 2;
+            const r = Math.sqrt(Math.random()) * (CONFIG.ringRadiusMax - CONFIG.ringRadiusMin) + CONFIG.ringRadiusMin;
+            const x = Math.cos(angle) * r;
+            const z = Math.sin(angle) * r;
+            
+            const key = getKey(x, z);
+            let collision = false;
+            
+            for(let dx = -1; dx <= 1; dx++) {
+                for(let dz = -1; dz <= 1; dz++) {
+                    const checkKey = `${Math.floor(x/GRID_SIZE) + dx}_${Math.floor(z/GRID_SIZE) + dz}`;
+                    if(grid.has(checkKey)) {
+                        const cell = grid.get(checkKey);
+                        for(const pos of cell) {
+                            const dSq = (x - pos.x)**2 + (z - pos.z)**2;
+                            if (dSq < 49) { collision = true; break; }
+                        }
+                    }
+                    if(collision) break;
+                }
+                if(collision) break;
+            }
+
+            if(!collision) {
+                const scale = 0.9 + Math.random() * 0.2;
+                dummy.position.set(x, 0, z);
+                dummy.lookAt(0, 0, 0); 
+                dummy.rotateX(-0.25); 
+
+                dummy.scale.set(scale, scale, scale);
+                dummy.updateMatrix();
+
+                const robeColHex = robePalette[Math.floor(Math.random() * robePalette.length)];
+                const col = new THREE.Color(robeColHex);
+                col.offsetHSL(0, 0, (Math.random() - 0.5) * 0.1);
+
+                instancedBody.setMatrixAt(placedCount, dummy.matrix);
+                instancedBody.setColorAt(placedCount, col);
+                
+                instancedEyes.setMatrixAt(placedCount, dummy.matrix);
+
+                instanceData.push({ 
+                    x, z, angle, scaleH: scale, 
+                    id: placedCount, meshIdx: placedCount,
+                    baseColorHex: col.getHex()
+                });
+                
+                if(!grid.has(key)) grid.set(key, []);
+                grid.get(key).push({x, z});
+                placedCount++;
+            }
+        }
+        instancedBody.count = placedCount;
+        instancedBody.instanceMatrix.needsUpdate = true;
+        instancedBody.instanceColor.needsUpdate = true;
+        
+        instancedEyes.count = placedCount;
+        instancedEyes.instanceMatrix.needsUpdate = true;
+
+        // --- Ash Particles ---
+        const ashGeo = new THREE.BufferGeometry();
+        const ashPos = [];
+        for(let i=0; i<CONFIG.ashCount; i++) {
+            ashPos.push((Math.random() - 0.5) * 1000, Math.random() * 400, (Math.random() - 0.5) * 1000);
+        }
+        ashGeo.setAttribute('position', new THREE.Float32BufferAttribute(ashPos, 3));
+        const ashMat = new THREE.PointsMaterial({ color: 0x888888, size: 0.6, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending });
+        const ashSystem = new THREE.Points(ashGeo, ashMat);
+        scene.add(ashSystem);
+
+        // --- Holographic Countdown ---
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        const numberTexture = new THREE.CanvasTexture(canvas);
+        const spriteMaterial = new THREE.SpriteMaterial({ 
+            map: numberTexture, transparent: true, opacity: 0.9,
+            blending: THREE.AdditiveBlending, depthTest: false 
+        });
+        const timerSprite = new THREE.Sprite(spriteMaterial);
+        timerSprite.position.set(0, 140, 0); 
+        timerSprite.scale.set(80, 80, 1);
+        scene.add(timerSprite);
+
+        function updateTimerVisual(seconds) {
+            ctx.clearRect(0, 0, 512, 512);
+            ctx.shadowColor = "#ff0000";
+            ctx.shadowBlur = seconds <= 10 ? 20 : 0;
+            ctx.fillStyle = seconds <= 10 ? '#ff0000' : '#dcdcdc';
+            ctx.font = 'bold 300px "Cinzel", serif'; 
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(Math.ceil(seconds), 256, 256);
+            if (seconds <= 10) {
+                ctx.beginPath();
+                ctx.arc(256, 256, 220, 0, Math.PI * 2);
+                ctx.lineWidth = 15;
+                ctx.strokeStyle = `rgba(255, 0, 0, ${Math.random() * 0.8})`;
+                ctx.stroke();
+            }
+            numberTexture.needsUpdate = true;
+        }
+
+        // --- Labels System ---
+        const labelGroup = new THREE.Group();
+        scene.add(labelGroup);
+
+        function createLabel(text, pos, isCard = false, subText = null) {
+            const lCanvas = document.createElement('canvas');
+            const w = isCard ? 256 : 256;
+            const h = isCard ? 350 : 128;
+            lCanvas.width = w;
+            lCanvas.height = h;
+            const lCtx = lCanvas.getContext('2d');
+            
+            if (isCard) {
+                lCtx.fillStyle = '#0a0a0a';
+                lCtx.fillRect(10, 10, w-20, h-20);
+                lCtx.strokeStyle = '#8b7245';
+                lCtx.lineWidth = 6;
+                lCtx.strokeRect(10, 10, w-20, h-20);
+                lCtx.lineWidth = 2;
+                lCtx.strokeRect(18, 18, w-36, h-36);
+                
+                if (subText) {
+                    lCtx.fillStyle = '#888';
+                    lCtx.font = 'bold 24px "Cinzel"';
+                    lCtx.textAlign = 'center';
+                    lCtx.fillText(subText, w/2, 50);
+                }
+
+                lCtx.fillStyle = '#dcdcdc';
+                lCtx.font = 'bold 30px "Cinzel"';
+                lCtx.textAlign = 'center';
+                lCtx.textBaseline = 'middle';
+                const words = text.split(' ');
+                words.forEach((word, i) => { lCtx.fillText(word, w/2, h/2 - ((words.length-1)*15) + (i*35)); });
+            } else {
+               // No label
+            }
+            
+            const tex = new THREE.CanvasTexture(lCanvas);
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(isCard ? 15 : 10, isCard ? 20 : 5, 1);
+            sprite.position.copy(pos);
+            sprite.position.y += isCard ? 35 : 18;
+            sprite.renderOrder = 999;
+            return sprite;
+        }
+
+        function clearLabels() {
+            while(labelGroup.children.length > 0){ 
+                const child = labelGroup.children[0];
+                if(child.material.map) child.material.map.dispose();
+                child.material.dispose();
+                labelGroup.remove(child);
+            }
+        }
+
+        // --- Player & Game Logic ---
+        let playerData = null;
+        let partners = [];
+        let playerCards = ["", ""];
+        let partnerReceivedCards = ["", ""]; 
+        let deadIDs = new Set();
+        let isSwapping = false;
+        let playerColorHex, leftColorHex, rightColorHex;
+        let simulationGuesses = [null, null]; 
+        let currentSimSide = null;
+        let playerLight, leftLight, rightLight;
+
+        // --- UI FUNCTIONS ---
+        function setupInteractiveHover() {
+            const slots = document.querySelectorAll('.card-slot');
+            const groups = document.querySelectorAll('.card-group');
+            slots.forEach((slot, index) => {
+                slot.addEventListener('mouseenter', () => { groups[index].classList.add('active'); });
+                slot.addEventListener('mouseleave', () => { groups[index].classList.remove('active'); });
+            });
+        }
+        setupInteractiveHover();
+
+        window.showToast = function(msg) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.innerText = msg;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.add('show'));
+            setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 3000);
+        };
+
+        window.toggleUserMenu = function() {
+            document.getElementById('user-menu-dropdown').classList.toggle('active');
+        };
+
+        window.openProfile = function(who) {
+            document.querySelectorAll('.overlay').forEach(el => el.classList.remove('active'));
+            const title = document.querySelector('#profile-overlay .dialog-title');
+            const mainName = document.getElementById('profile-username');
+            const mainAv = document.getElementById('profile-main-avatar');
+            if(who === 'Self') {
+                title.innerText = "MY DOSSIER";
+                mainName.innerText = "Player One";
+                mainAv.innerText = "ME";
+            } else {
+                title.innerText = "PARTNER DOSSIER";
+                mainName.innerText = "Subject #894";
+                mainAv.innerText = "?";
+            }
+            document.getElementById('profile-overlay').classList.add('active');
+            document.getElementById('user-menu-dropdown').classList.remove('active');
+        };
+
+        window.closeProfile = function() {
+            document.getElementById('profile-overlay').classList.remove('active');
+        };
+
+        window.openHistory = function() {
+            document.querySelectorAll('.overlay').forEach(el => el.classList.remove('active'));
+            document.getElementById('history-overlay').classList.add('active');
+            document.getElementById('user-menu-dropdown').classList.remove('active');
+        };
+
+        window.closeHistory = function() {
+            document.getElementById('history-overlay').classList.remove('active');
+        };
+
+        window.openDialog = function(side) {
+            document.querySelectorAll('.overlay').forEach(el => el.classList.remove('active'));
+            const overlay = document.getElementById('dialog-overlay');
+            const avatar = document.getElementById('dialog-avatar');
+            const name = document.getElementById('dialog-name');
+            const hist = document.getElementById('chat-history');
+            
+            const avColor = side === 'Left' ? document.getElementById('avatar-left').style.backgroundColor : document.getElementById('avatar-right').style.backgroundColor;
+            const initial = side === 'Left' ? 'L' : 'R';
+            
+            avatar.style.backgroundColor = avColor;
+            avatar.innerText = initial;
+            name.innerText = side + " Partner";
+            hist.innerHTML = '<div class="msg in">The circle tightens...</div>';
+            
+            const dotId = side === 'Left' ? 'unread-left' : 'unread-right';
+            document.getElementById(dotId).style.display = 'none';
+            document.getElementById('trade-builder').classList.add('hidden');
+            overlay.classList.add('active');
+        };
+
+        window.closeDialog = function() {
+            document.getElementById('dialog-overlay').classList.remove('active');
+        };
+
+        window.sendChat = function() {
+            const input = document.getElementById('chat-input');
+            const txt = input.value.trim();
+            if(!txt) return;
+            const hist = document.getElementById('chat-history');
+            const msg = document.createElement('div');
+            msg.className = 'msg out';
+            msg.innerText = txt;
+            hist.appendChild(msg);
+            input.value = '';
+            setTimeout(() => {
+                const reply = document.createElement('div');
+                reply.className = 'msg in';
+                reply.innerText = "Fate has been sealed.";
+                hist.appendChild(reply);
+                hist.scrollTop = hist.scrollHeight;
+            }, 1000);
+            hist.scrollTop = hist.scrollHeight;
+        };
+
+        window.toggleTradeBuilder = function() {
+            const builder = document.getElementById('trade-builder');
+            builder.classList.toggle('hidden');
+            if(!builder.classList.contains('hidden')) {
+                const offerSelect = document.getElementById('trade-offer-real');
+                const claimSelect = document.getElementById('trade-offer-fake');
+                offerSelect.innerHTML = '';
+                claimSelect.innerHTML = '';
+                playerCards.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c; opt.innerText = c; offerSelect.appendChild(opt);
+                });
+                TAROT_DECK.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c; opt.innerText = c; claimSelect.appendChild(opt);
+                });
+            }
+        };
+
+        window.sendTradeOffer = function() {
+            const real = document.getElementById('trade-offer-real').value;
+            const fake = document.getElementById('trade-offer-fake').value;
+            if(!real || !fake) return;
+            const hist = document.getElementById('chat-history');
+            const msg = document.createElement('div');
+            msg.className = 'msg out';
+            msg.style.border = "1px solid #8b7245";
+            msg.innerHTML = `OFFER: <strong>${fake}</strong>`;
+            hist.appendChild(msg);
+            window.toggleTradeBuilder();
+            setTimeout(() => {
+                if (Math.random() < 0.4) {
+                    const reply = document.createElement('div');
+                    reply.className = 'msg in';
+                    reply.style.borderColor = "#458b5e";
+                    reply.innerText = "I accept your offer.";
+                    hist.appendChild(reply);
+                    const partnerCard = TAROT_DECK[Math.floor(Math.random() * TAROT_DECK.length)];
+                    const idx = playerCards.indexOf(real);
+                    if(idx > -1) {
+                        playerCards[idx] = partnerCard;
+                        document.querySelector('#card-left-offer .card-name').innerText = playerCards[0];
+                        document.querySelector('#card-right-offer .card-name').innerText = playerCards[1];
+                        window.showToast("Trade Completed: Recieved " + partnerCard);
+                    }
+                } else {
+                    const reply = document.createElement('div');
+                    reply.className = 'msg in';
+                    reply.style.borderColor = "#8b4545";
+                    reply.innerText = "I decline.";
+                    hist.appendChild(reply);
+                }
+                hist.scrollTop = hist.scrollHeight;
+            }, 1500);
+        };
+
+        window.openSimSelector = function(side) {
+            event.stopPropagation();
+            currentSimSide = side;
+            const overlay = document.getElementById('sim-selector-overlay');
+            const gridContainer = document.getElementById('sim-grid-container');
+            const helperText = document.getElementById('sim-helper-text');
+            const otherIdx = (side === 'left') ? 1 : 0;
+            const otherGuess = simulationGuesses[otherIdx];
+
+            let baseSum = 0;
+            baseSum += TAROT_DECK.indexOf(playerCards[0]);
+            baseSum += TAROT_DECK.indexOf(playerCards[1]);
+            let targetParity = null; 
+            if (otherGuess) {
+                const currentSum = baseSum + TAROT_DECK.indexOf(otherGuess);
+                targetParity = (currentSum % 2); 
+                helperText.innerHTML = `Assuming <strong>${otherGuess}</strong> is held by the other partner...`;
+            } else {
+                helperText.innerText = "Predict the other partner's card first to see safe options.";
+            }
+
+            gridContainer.innerHTML = '';
+            const sortedDeck = [...TAROT_DECK].sort((a, b) => {
+                if (targetParity === null) return 0; 
+                const idxA = TAROT_DECK.indexOf(a);
+                const idxB = TAROT_DECK.indexOf(b);
+                const isSafeA = (idxA % 2) === targetParity; 
+                const isSafeB = (idxB % 2) === targetParity;
+                if (isSafeA && !isSafeB) return -1;
+                if (!isSafeA && isSafeB) return 1;
+                return 0;
+            });
+
+            sortedDeck.forEach(cardName => {
+                const el = document.createElement('div');
+                el.className = 'sim-item';
+                el.innerText = cardName;
+                if (targetParity !== null) {
+                    const cIdx = TAROT_DECK.indexOf(cardName);
+                    if ((cIdx % 2) === targetParity) el.classList.add('safe');
+                    else el.classList.add('deadly');
+                } else {
+                    el.classList.add('neutral');
+                }
+                el.onclick = () => {
+                    const selVal = cardName;
+                    const idx = currentSimSide === 'left' ? 0 : 1;
+                    simulationGuesses[idx] = selVal;
+                    const elId = currentSimSide === 'left' ? 'card-left-sim' : 'card-right-sim';
+                    document.querySelector(`#${elId} .card-name`).innerText = selVal ? selVal : '?';
+                    const cardEl = document.getElementById(elId);
+                    if(selVal) cardEl.style.borderColor = "#00ffff";
+                    window.closeSimSelector();
+                };
+                gridContainer.appendChild(el);
+            });
+            overlay.classList.add('active');
+        };
+
+        window.closeSimSelector = function() {
+            document.getElementById('sim-selector-overlay').classList.remove('active');
+        };
+
+        window.swapCards = function() {
+            if (playerCards.length < 2 || isSwapping) return;
+            isSwapping = true;
+            const uiHand = document.getElementById('tarot-hand');
+            uiHand.classList.add('swapping'); 
+            const cLeft = document.getElementById('card-left-offer');
+            const cRight = document.getElementById('card-right-offer');
+            const slot1 = cLeft.closest('.card-slot');
+            const slot2 = cRight.closest('.card-slot');
+            const dist = slot2.getBoundingClientRect().left - slot1.getBoundingClientRect().left;
+            cLeft.classList.add('animating'); cRight.classList.add('animating');
+            cLeft.style.transform = `translateX(${dist}px)`;
+            cRight.style.transform = `translateX(-${dist}px)`;
+            setTimeout(() => {
+                let temp = playerCards[0]; playerCards[0] = playerCards[1]; playerCards[1] = temp;
+                cLeft.style.transition = 'none'; cRight.style.transition = 'none';
+                cLeft.classList.remove('animating'); cRight.classList.remove('animating');
+                cLeft.style.transform = 'none'; cRight.style.transform = 'none';
+                void cLeft.offsetHeight; 
+                document.querySelector('#card-left-offer .card-name').innerText = playerCards[0];
+                document.querySelector('#card-right-offer .card-name').innerText = playerCards[1];
+                requestAnimationFrame(() => {
+                    cLeft.style.transition = ''; cRight.style.transition = '';
+                    uiHand.classList.remove('swapping'); isSwapping = false;
+                });
+            }, 300); 
+        };
+
+        function assignPlayerAndPartners() {
+            clearLabels();
+            deadIDs.clear();
+            if (playerLight) scene.remove(playerLight);
+            if (leftLight) scene.remove(leftLight);
+            if (rightLight) scene.remove(rightLight);
+
+            const playerIdx = Math.floor(Math.random() * placedCount);
+            playerData = instanceData[playerIdx];
+
+            const P = new THREE.Vector3(playerData.x, 0, playerData.z);
+            const Center = new THREE.Vector3(0,0,0);
+            const Forward = Center.clone().sub(P).normalize();
+            const Up = new THREE.Vector3(0,1,0);
+            const RightDir = new THREE.Vector3().crossVectors(Forward, Up).normalize();
+
+            let leftCandidates = [];
+            let rightCandidates = [];
+            for (let i = 0; i < placedCount; i++) {
+                if (i === playerIdx) continue;
+                const other = instanceData[i];
+                const OtherPos = new THREE.Vector3(other.x, 0, other.z);
+                const ToOther = OtherPos.clone().sub(P);
+                const distSq = ToOther.lengthSq();
+                if (distSq > 30 * 30) continue; 
+                const dot = ToOther.clone().normalize().dot(RightDir);
+                if (dot > 0.1) rightCandidates.push({ data: other, dist: distSq });
+                else if (dot < -0.1) leftCandidates.push({ data: other, dist: distSq });
+            }
+
+            leftCandidates.sort((a,b) => a.dist - b.dist);
+            rightCandidates.sort((a,b) => a.dist - b.dist);
+
+            partners = [null, null];
+            const colors = ['#8b4545', '#458b5e', '#455c8b', '#8b7245', '#6b458b'];
+            const colL = colors[Math.floor(Math.random() * colors.length)];
+            const colR = colors[Math.floor(Math.random() * colors.length)];
+            leftColorHex = new THREE.Color(colL);
+            rightColorHex = new THREE.Color(colR);
+            playerColorHex = new THREE.Color(CONFIG.colors.player);
+
+            playerLight = new THREE.PointLight(playerColorHex, 2, 50);
+            playerLight.position.set(playerData.x, 5, playerData.z);
+            scene.add(playerLight);
+
+            if (leftCandidates.length > 0) {
+                partners[0] = leftCandidates[0].data;
+                const av = document.getElementById('avatar-left');
+                av.style.backgroundColor = colL;
+                document.getElementById('badge-left').innerHTML = Math.floor(Math.random() * 20) + ' 🔥';
+                instancedBody.setColorAt(partners[0].meshIdx, leftColorHex);
+                leftLight = new THREE.PointLight(leftColorHex, 2, 50);
+                leftLight.position.set(partners[0].x, 5, partners[0].z);
+                scene.add(leftLight);
+            }
+            if (rightCandidates.length > 0) {
+                partners[1] = rightCandidates[0].data;
+                const av = document.getElementById('avatar-right');
+                av.style.backgroundColor = colR;
+                document.getElementById('badge-right').innerHTML = Math.floor(Math.random() * 20) + ' 🔥';
+                instancedBody.setColorAt(partners[1].meshIdx, rightColorHex);
+                rightLight = new THREE.PointLight(rightColorHex, 2, 50);
+                rightLight.position.set(partners[1].x, 5, partners[1].z);
+                scene.add(rightLight);
+            }
+
+            instancedBody.setColorAt(playerData.meshIdx, playerColorHex);
+            instancedBody.instanceColor.needsUpdate = true;
+
+            playerCards = [ TAROT_DECK[Math.floor(Math.random() * TAROT_DECK.length)], TAROT_DECK[Math.floor(Math.random() * TAROT_DECK.length)] ];
+            partnerReceivedCards = [ TAROT_DECK[Math.floor(Math.random() * TAROT_DECK.length)], TAROT_DECK[Math.floor(Math.random() * TAROT_DECK.length)] ];
+            document.querySelector('#card-left-offer .card-name').innerText = playerCards[0];
+            document.querySelector('#card-right-offer .card-name').innerText = playerCards[1];
+            setTimeout(() => { document.getElementById('unread-left').style.display = 'block'; }, 5000);
+        }
+
+        const activeGroup = new THREE.Group();
+        scene.add(activeGroup);
+        const ropeGeo = new THREE.CylinderGeometry(0.2, 0.2, 1, 8);
+        ropeGeo.translate(0, 0.5, 0); 
+        const ropeMat = new THREE.MeshBasicMaterial({ color: CONFIG.ropeColor, transparent: true, opacity: 0.8 });
+        const beamGeo = new THREE.CylinderGeometry(2, 2, 400, 8, 1, true);
+        beamGeo.translate(0, 200, 0); 
+        const beamMat = new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.2, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+
+        class AnimatedCharacter {
+            constructor(data, type, delay = 0) { 
+                this.isActive = true; this.data = data; this.type = type; this.startDelay = delay; this.hasStarted = false; this.isDoomed = false; 
+                const mat = hordeBodyMat.clone();
+                this.mesh = new THREE.Mesh(hordeGeos.body, mat);
+                // Eyes separate
+                const eyeM = hordeEyeMat.clone();
+                this.eyes = new THREE.Mesh(hordeGeos.eyes, eyeM);
+                this.mesh.add(this.eyes);
+
+                let initColor = new THREE.Color(data.baseColorHex || CONFIG.colors.base);
+                if (data.id === playerData?.id) initColor = CONFIG.colors.player;
+                else if (partners[0] && partners[0].id === data.id) initColor = leftColorHex;
+                else if (partners[1] && partners[1].id === data.id) initColor = rightColorHex;
+                this.mesh.material.color.setHex(typeof initColor === 'number' ? initColor : initColor.getHex());
+                this.mesh.position.set(data.x, 0, data.z);
+                this.mesh.rotation.y = data.angle + Math.PI;
+                this.mesh.rotateX(-0.25);
+                this.mesh.scale.set(data.scaleH, data.scaleH, data.scaleH);
+                this.mesh.visible = false; 
+                activeGroup.add(this.mesh);
+                this.rope = null; this.beam = null; this.timer = 0;
+                if (type === 'ASCEND') {
+                    this.rope = new THREE.Mesh(ropeGeo, ropeMat);
+                    this.ropeStartY = CONFIG.deathHeight;
+                    this.rope.position.set(data.x, this.ropeStartY, data.z);
+                    this.rope.scale.set(1, 0, 1);
+                    this.rope.visible = false; 
+                    activeGroup.add(this.rope);
+                    this.phase = 'rope_descend';
+                } else {
+                    this.mesh.position.y = CONFIG.deathHeight;
+                    this.phase = 'falling';
+                    this.beam = new THREE.Mesh(beamGeo, beamMat.clone());
+                    this.mesh.add(this.beam);
+                }
+            }
+
+            toggleStatic(visible) {
+                const s = visible ? this.data.scaleH : 0;
+                dummy.position.set(this.data.x, 0, this.data.z);
+                dummy.rotation.y = this.data.angle + Math.PI;
+                dummy.rotateX(-0.25); 
+                dummy.scale.set(s, s, s);
+                dummy.updateMatrix();
+                instancedBody.setMatrixAt(this.data.meshIdx, dummy.matrix);
+                instancedBody.instanceMatrix.needsUpdate = true;
+                instancedEyes.setMatrixAt(this.data.meshIdx, dummy.matrix);
+                instancedEyes.instanceMatrix.needsUpdate = true;
+            }
+
+            update(dt) {
+                if (!this.isActive) return;
+                if (this.startDelay > 0) { this.startDelay -= dt; return; }
+                if (!this.hasStarted) {
+                    this.hasStarted = true; this.mesh.visible = true;
+                    if (this.rope) this.rope.visible = true;
+                    if (this.type === 'ASCEND') this.toggleStatic(false);
+                }
+                this.timer += dt;
+                if (this.type === 'ASCEND') {
+                    if (this.phase === 'rope_descend') {
+                        const headHeight = hordeGeos.height * this.data.scaleH;
+                        const currentBottom = Math.max(headHeight, this.ropeStartY - (this.timer * 400));
+                        this.rope.scale.y = this.ropeStartY - currentBottom;
+                        this.rope.position.y = currentBottom;
+                        if (!this.isDoomed && (currentBottom - headHeight) < 40) {
+                            this.isDoomed = true;
+                            this.mesh.material.color.setHex(CONFIG.colors.doom);
+                        }
+                        if (currentBottom <= headHeight) {
+                            this.phase = 'lift'; this.liftSpeed = 0; this.rope.position.y = headHeight;
+                        }
+                    } else if (this.phase === 'lift') {
+                        this.liftSpeed += 200 * dt;
+                        this.mesh.position.y += this.liftSpeed * dt;
+                        const currentHead = this.mesh.position.y + (hordeGeos.height * this.data.scaleH);
+                        this.rope.position.y = currentHead;
+                        this.rope.scale.y = Math.max(0, this.ropeStartY - this.rope.position.y);
+                        if (this.mesh.position.y > CONFIG.deathHeight) this.destroy();
+                    }
+                } else {
+                    if (this.phase === 'falling') {
+                        const t = this.timer;
+                        this.mesh.position.y = CONFIG.deathHeight - (0.5 * 200 * t * t); 
+                        if(this.beam) this.beam.material.opacity = Math.max(0, 0.2 * (1 - (t/1.5)));
+                        if (this.mesh.position.y <= 0) {
+                            this.mesh.position.y = 0;
+                            if(this.beam) { this.mesh.remove(this.beam); this.beam = null; }
+                            this.toggleStatic(true);
+                            this.destroy();
+                        }
+                    }
+                }
+            }
+            destroy() {
+                this.isActive = false;
+                activeGroup.remove(this.mesh);
+                if (this.rope) activeGroup.remove(this.rope);
+            }
+        }
+
+        let activeAnimations = [];
+
+        // --- Game Logic ---
+        let gameState = 'INIT'; 
+        let timeRemaining = CONFIG.gameDuration;
+        const uiStatusText = document.getElementById('status-text');
+        const uiHand = document.getElementById('tarot-hand');
+        
+        function setCameraMode(mode, targetOverride = null, lookOverride = null) {
+            cameraRig.mode = mode;
+            cameraRig.active = true;
+            cameraRig.transitioning = true;
+            if (mode === 'SHOULDER') {
+                controls.enabled = false;
+                const p = playerData;
+                const vToCenter = new THREE.Vector3(0, 0, 0).sub(new THREE.Vector3(p.x, 0, p.z)).normalize();
+                const offsetDist = 55; 
+                const height = 25;     
+                cameraRig.targetPos.set( p.x - vToCenter.x * offsetDist, height, p.z - vToCenter.z * offsetDist );
+                cameraRig.targetLook.set( p.x + vToCenter.x * 20, 15, p.z + vToCenter.z * 20 );
+            } else if (mode === 'ORBIT') {
+                controls.enabled = false;
+                cameraRig.targetPos.set(0, 200, 500);
+                cameraRig.targetLook.set(0, 0, 0);
+            } else if (mode === 'CINEMATIC_FOCUS' && targetOverride && lookOverride) {
+                controls.enabled = false;
+                cameraRig.targetPos.copy(targetOverride);
+                cameraRig.targetLook.copy(lookOverride);
+            }
+        }
+
+        function startGame() {
+            gameState = 'COUNTDOWN';
+            timeRemaining = CONFIG.gameDuration;
+            assignPlayerAndPartners();
+            setCameraMode('SHOULDER');
+            timerSprite.visible = true;
+            uiHand.style.opacity = '1';
+        }
+
+        function startJudgmentSequence() {
+            gameState = 'CINEMATIC';
+            uiStatusText.innerText = "JUDGMENT TIME";
+            uiStatusText.style.color = "#ff0000";
+            
+            // Artifact reaction
+            if(coreMat) {
+                coreMat.color.setHex(0xff0000);
+                shellMat.color.setHex(0xff0000);
+                shellMat.opacity = 0.8;
+            }
+            
+            timerSprite.visible = false;
+            uiHand.style.opacity = '0';
+            clearLabels();
+            judgmentResolveAll();
+        }
+
+        function judgmentResolveAll() {
+            const rightPartner = partners[1];
+            const leftPartner = partners[0];
+            if(!rightPartner || !leftPartner) return;
+            setCameraMode('SHOULDER'); 
+            const overlay = document.getElementById('resolution-overlay');
+            overlay.classList.add('active');
+            document.querySelector('#res-left-gave .card-name').innerText = playerCards[0];
+            document.querySelector('#res-left-rec .card-name').innerText = partnerReceivedCards[0];
+            document.querySelector('#res-right-gave .card-name').innerText = playerCards[1];
+            document.querySelector('#res-right-rec .card-name').innerText = partnerReceivedCards[1];
+
+            setTimeout(() => {
+                const verdict = document.getElementById('final-verdict');
+                const playerDied = Math.random() > 0.5;
+                const leftDied = Math.random() > 0.5;
+                const rightDied = Math.random() > 0.5;
+                if(playerDied) {
+                    verdict.innerText = "CONDEMNED";
+                    verdict.className = "verdict show died";
+                } else {
+                    verdict.innerText = "SURVIVED";
+                    verdict.className = "verdict show survived";
+                }
+                setTimeout(() => {
+                    if(playerDied) { activeAnimations.push(new AnimatedCharacter(playerData, 'ASCEND', 0)); deadIDs.add(playerData.id); }
+                    if(leftDied) { activeAnimations.push(new AnimatedCharacter(leftPartner, 'ASCEND', 0.2)); deadIDs.add(leftPartner.id); }
+                    if(rightDied) { activeAnimations.push(new AnimatedCharacter(rightPartner, 'ASCEND', 0.4)); deadIDs.add(rightPartner.id); }
+                }, 500);
+                setTimeout(() => {
+                    overlay.classList.remove('active');
+                    verdict.className = "verdict"; 
+                    clearLabels();
+                    judgmentStepMass();
+                }, 5000);
+            }, 2500);
+        }
+
+        function judgmentStepMass() {
+            setCameraMode('ORBIT');
+            const shuffled = instanceData.slice().sort(() => 0.5 - Math.random());
+            const count = 500;
+            const victimsData = [];
+            for(let d of shuffled) {
+                if(d.id === playerData.id) continue;
+                if(deadIDs.has(d.id)) continue;
+                if(victimsData.length >= count) break;
+                victimsData.push(d);
+                deadIDs.add(d.id);
+            }
+            victimsData.forEach((data, index) => {
+                const delay = 1.0 + (index / count) * 3.0; 
+                activeAnimations.push(new AnimatedCharacter(data, 'ASCEND', delay));
+            });
+            setTimeout(triggerReplenishment, 7000, victimsData);
+        }
+
+        function triggerReplenishment(vacantSpotsData) {
+            gameState = 'REPLENISH';
+            uiStatusText.innerText = "NEW SOULS ARRIVING";
+            uiStatusText.style.color = "#aaccff";
+            uiStatusText.className = "";
+            
+            if(coreMat) {
+                coreMat.color.setHex(0xffffff);
+                shellMat.color.setHex(0xffaa00);
+            }
+
+            vacantSpotsData.forEach((data, index) => {
+                const delay = (index / vacantSpotsData.length) * 2.0;
+                activeAnimations.push(new AnimatedCharacter(data, 'DESCEND', delay));
+            });
+            setTimeout(startGame, 5000);
+        }
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            let dt = clock.getDelta();
+            if (dt > 0.1) dt = 0.1; 
+            const time = clock.getElapsedTime();
+
+            // Flicker lights
+            if (playerLight) playerLight.intensity = 2 + Math.sin(time * 10) * 0.5;
+            if (leftLight) leftLight.intensity = 2 + Math.sin(time * 11) * 0.5;
+            if (rightLight) rightLight.intensity = 2 + Math.sin(time * 12) * 0.5;
+            
+            // Artifact Animation (Rings/Shards)
+            if (crossGroup) {
+                 crossGroup.position.y = 95 + Math.sin(time * 0.5) * 1.5;
+                 lightRings[0].rotation.x = time * 0.5;
+                 lightRings[0].rotation.y = time * 0.2;
+                 lightRings[1].rotation.x = time * -0.4;
+                 lightRings[1].rotation.z = time * 0.1;
+                 
+                 // Pulse
+                 if(gameState === 'COUNTDOWN') {
+                     const pulse = (Math.sin(time * 8) + 1) * 0.5;
+                     if(coreMat) {
+                         coreMat.color.setHSL(0, 0, 0.5 + pulse * 0.5);
+                         shellMat.opacity = 0.4 + pulse * 0.2;
+                     }
+                 } else if (gameState === 'CINEMATIC') {
+                     if(coreMat) {
+                         coreMat.color.setHex(0xff0000);
+                         shellMat.color.setHex(0xff0000);
+                         shellMat.opacity = 0.8;
+                     }
+                 } else {
+                     if(coreMat) {
+                         coreMat.color.setHex(0xffffff);
+                         shellMat.color.setHex(0xffaa00);
+                     }
+                 }
+            }
+
+            if (cameraRig.active) {
+                camera.position.lerp(cameraRig.targetPos, cameraRig.lerpSpeed * dt);
+                cameraRig.currentLook.lerp(cameraRig.targetLook, cameraRig.lerpSpeed * dt);
+                camera.lookAt(cameraRig.currentLook);
+                const dist = camera.position.distanceTo(cameraRig.targetPos);
+                if (cameraRig.transitioning && dist < 1.0) {
+                    cameraRig.transitioning = false;
+                    if (cameraRig.mode === 'SHOULDER') {
+                        controls.enabled = true;
+                        controls.target.copy(cameraRig.targetLook); 
+                        controls.autoRotate = false;
+                        controls.minDistance = 10;
+                        controls.maxDistance = 100;
+                        cameraRig.active = false;
+                    } else if (cameraRig.mode === 'ORBIT') {
+                        controls.enabled = true;
+                        controls.target.set(0,0,0);
+                        controls.autoRotate = true;
+                        controls.minDistance = 50;
+                        controls.maxDistance = 1000;
+                        cameraRig.active = false;
+                    }
+                }
+            } else {
+                controls.update();
+            }
+
+            if (gameState === 'COUNTDOWN') {
+                timeRemaining -= dt;
+                updateTimerVisual(timeRemaining);
+                if (timeRemaining <= 0) startJudgmentSequence();
+            }
+
+            const positions = ashSystem.geometry.attributes.position.array;
+            for(let i=0; i<CONFIG.ashCount; i++) {
+                positions[i*3 + 1] -= (0.1 + Math.random() * 0.2); 
+                positions[i*3] += Math.sin(time + i) * 0.1; 
+                positions[i*3 + 2] += Math.cos(time + i) * 0.1; 
+                if(positions[i*3 + 1] < 0) positions[i*3 + 1] = 400; 
+            }
+            ashSystem.geometry.attributes.position.needsUpdate = true;
+
+            activeAnimations = activeAnimations.filter(anim => {
+                anim.update(dt);
+                return anim.isActive;
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        setTimeout(startGame, 5000); // Delayed start for intro
+        animate();
+
+    </script>
+</body>
+</html>
