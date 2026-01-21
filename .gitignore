@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+
+# Local env / editor
+.env
+.env.*
+.vscode/
+.idea/
+
